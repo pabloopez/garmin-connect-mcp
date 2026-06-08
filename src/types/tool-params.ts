@@ -182,6 +182,19 @@ export interface AppendTodaySleepParams {
 }
 
 /**
+ * Parameters for syncToday tool
+ */
+export interface SyncTodayParams {
+  /** Target date in YYYY-MM-DD format (defaults to today) */
+  date?: string;
+  /**
+   * How many past days to include in the activity scan (default: 7, max: 90).
+   * HRV and sleep always sync for the target date only.
+   */
+  days?: number;
+}
+
+/**
  * Parameters for getActivities tool
  */
 export interface GetActivitiesParams extends PaginationParams, SummaryParam {

@@ -544,7 +544,7 @@ class GarminConnectMCPServer {
           },
           {
             name: "append_today_sleep",
-            description: "Fetch today's sleep data from Garmin API and append a new entry to the local cache (data_historicos.json → calidad_sueno.datos). Records deep sleep %, SpO2 min/avg, and sleep score. Skips if the date already exists. Requires GARMIN_DATA_DIR env var.",
+            description: "Fetch today's sleep data from Garmin API and append a new entry to the local cache (data_historicos.json → calidad_sueno.datos). Records deep sleep %, SpO2 min/avg, and sleep score. Skips if the date already exists. Requires GARMIN_DATA_DIR env var. Prefer sync_today for full multi-metric sync.",
             inputSchema: {
               type: "object",
               properties: {
@@ -552,6 +552,26 @@ class GarminConnectMCPServer {
                   type: "string",
                   description: "Date to append in YYYY-MM-DD format (defaults to today)",
                   pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                },
+              },
+            },
+          },
+          {
+            name: "sync_today",
+            description: "Full daily sync: fetches HRV, sleep, weight, and recent activities from Garmin API and upserts them into the local cache files. Also recomputes derived monthly aggregates (km_mensuales_running, vo2max_mensual) from the full activity set. Run at the start of each coaching session to keep the local cache current. Requires GARMIN_DATA_DIR env var.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                date: {
+                  type: "string",
+                  description: "Target date in YYYY-MM-DD format (defaults to today)",
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                },
+                days: {
+                  type: "number",
+                  description: "How many past days to scan for activities (default: 7, max: 90). HRV and sleep always sync for the target date only.",
+                  minimum: 1,
+                  maximum: 90,
                 },
               },
             },
@@ -627,6 +647,9 @@ class GarminConnectMCPServer {
             break;
           case "append_today_sleep":
             result = await this.localCacheTools.appendTodaySleep(request.params.arguments || {});
+            break;
+          case "sync_today":
+            result = await this.localCacheTools.syncToday(request.params.arguments || {});
             break;
           default:
             throw new Error(`Unknown tool: ${request.params.name}`);
