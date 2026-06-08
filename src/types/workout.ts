@@ -54,6 +54,11 @@ export const SPORT_TYPE_MAPPING = {
     sportTypeKey: 'lap_swimming',
     displayOrder: 5,
   },
+  strength_training: {
+    sportTypeId: 5,
+    sportTypeKey: 'strength_training',
+    displayOrder: 5,
+  },
   other: {
     sportTypeId: 4,
     sportTypeKey: 'other',
@@ -171,6 +176,12 @@ export const END_CONDITION_TYPE_MAPPING = {
     conditionTypeId: 7,
     conditionTypeKey: 'iterations',
     displayOrder: 7,
+    displayable: false,
+  },
+  reps: {
+    conditionTypeId: 10,
+    conditionTypeKey: 'reps',
+    displayOrder: 10,
     displayable: true,
   },
 } as const;

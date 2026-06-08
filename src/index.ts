@@ -18,6 +18,7 @@ import { TrainingStressTools } from './tools/tracking/training-stress-tools.js';
 import { WorkoutTools } from './tools/tracking/workout-tools.js';
 import { HrvTools } from './tools/basic/hrv-tools.js';
 import { LocalCacheTools } from './tools/basic/local-cache-tools.js';
+import { StrengthWorkoutTools } from './tools/tracking/strength-workout-tools.js';
 
 class GarminConnectMCPServer {
   private server: Server;
@@ -31,6 +32,7 @@ class GarminConnectMCPServer {
   private workoutTools: WorkoutTools;
   private hrvTools: HrvTools;
   private localCacheTools: LocalCacheTools;
+  private strengthWorkoutTools: StrengthWorkoutTools;
 
   constructor() {
     const version = getPackageVersion();
@@ -68,6 +70,7 @@ class GarminConnectMCPServer {
     this.workoutTools = new WorkoutTools(this.garminClient);
     this.hrvTools = new HrvTools(this.garminClient);
     this.localCacheTools = new LocalCacheTools(this.garminClient);
+    this.strengthWorkoutTools = new StrengthWorkoutTools(this.garminClient);
 
     this.setupToolHandlers();
   }
@@ -576,6 +579,91 @@ class GarminConnectMCPServer {
               },
             },
           },
+          {
+            name: "create_strength_workout",
+            description: "Create a structured strength training workout in Garmin Connect. Supports exercises with reps or timed holds, optional weight, supersets, and repeat blocks. Each block = one exercise (or superset) performed N sets. Rest between sets is lap-button controlled so the athlete starts the next set when ready. Use schedule_workout after creation to put it on the calendar.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                name: {
+                  type: "string",
+                  description: "Workout name (required)",
+                  minLength: 1,
+                },
+                description: {
+                  type: "string",
+                  description: "Optional notes/description written to the workout",
+                },
+                blocks: {
+                  type: "array",
+                  description: "Exercise blocks. Each block = one exercise (or superset) × N sets.",
+                  minItems: 1,
+                  items: {
+                    type: "object",
+                    properties: {
+                      sets: {
+                        type: "number",
+                        description: "Number of sets",
+                        minimum: 1,
+                      },
+                      exercises: {
+                        type: "array",
+                        description: "Exercises in this block. More than one = superset.",
+                        minItems: 1,
+                        items: {
+                          type: "object",
+                          properties: {
+                            category: {
+                              type: "string",
+                              description: "Exercise category in ALL_CAPS (e.g. SQUAT, BENCH_PRESS, DEADLIFT, CORE, LUNGE, PULL_UP)",
+                            },
+                            exerciseName: {
+                              type: "string",
+                              description: "Specific exercise in ALL_CAPS (e.g. BARBELL_BACK_SQUAT, BARBELL_BENCH_PRESS, CONVENTIONAL_DEADLIFT, PLANK)",
+                            },
+                            reps: {
+                              type: "number",
+                              description: "Number of reps. Mutually exclusive with seconds.",
+                              minimum: 1,
+                            },
+                            seconds: {
+                              type: "number",
+                              description: "Duration in seconds for timed holds (e.g. plank). Mutually exclusive with reps.",
+                              minimum: 1,
+                            },
+                            weight: {
+                              type: "number",
+                              description: "Optional load. Omit to let the lifter log actual weight on the watch.",
+                              minimum: 0,
+                            },
+                            weightUnit: {
+                              type: "string",
+                              description: "Weight unit: 'kg', 'kilogram', 'lb', or 'pound' (default: 'kg')",
+                            },
+                            note: {
+                              type: "string",
+                              description: "Optional note shown on the watch (e.g. RPE target, rep range hint)",
+                            },
+                          },
+                          required: ["category", "exerciseName"],
+                        },
+                      },
+                      restAfterSet: {
+                        type: "boolean",
+                        description: "Add a lap-button rest step after each set (default: true)",
+                      },
+                    },
+                    required: ["sets", "exercises"],
+                  },
+                },
+                includeWarmup: {
+                  type: "boolean",
+                  description: "Include an initial lap-button warmup step (default: true)",
+                },
+              },
+              required: ["name", "blocks"],
+            },
+          },
         ],
       };
     });
@@ -650,6 +738,10 @@ class GarminConnectMCPServer {
             break;
           case "sync_today":
             result = await this.localCacheTools.syncToday(request.params.arguments || {});
+            break;
+          case "create_strength_workout":
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            result = await this.strengthWorkoutTools.createStrengthWorkout(request.params.arguments as any || {});
             break;
           default:
             throw new Error(`Unknown tool: ${request.params.name}`);

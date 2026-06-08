@@ -483,6 +483,101 @@ export interface GetWorkoutDetailsParams {
   workoutId: number;
 }
 
+/**
+ * One exercise within a strength block
+ */
+export interface StrengthExerciseParam {
+  /**
+   * Exercise category in ALL_CAPS (e.g. "SQUAT", "BENCH_PRESS", "DEADLIFT", "CORE")
+   */
+  category: string;
+
+  /**
+   * Specific exercise name in ALL_CAPS (e.g. "BARBELL_BACK_SQUAT", "PLANK")
+   */
+  exerciseName: string;
+
+  /**
+   * Number of repetitions. Mutually exclusive with seconds.
+   * @minimum 1
+   */
+  reps?: number;
+
+  /**
+   * Duration in seconds (for timed exercises like planks). Mutually exclusive with reps.
+   * @minimum 1
+   */
+  seconds?: number;
+
+  /**
+   * Optional load. Omit to let the lifter log actual weight on the watch.
+   * @minimum 0
+   */
+  weight?: number;
+
+  /**
+   * Weight unit. Accepts "kg", "kilogram", "lb", "pound" (case-insensitive).
+   * @default "kg"
+   */
+  weightUnit?: string;
+
+  /**
+   * Optional note shown on the watch (e.g. RPE target, rep range hint)
+   */
+  note?: string;
+}
+
+/**
+ * A block of sets — multiple sets of one or more exercises (superset)
+ */
+export interface StrengthBlockParam {
+  /**
+   * Number of sets to perform
+   * @minimum 1
+   */
+  sets: number;
+
+  /**
+   * Exercises in this block. More than one = superset.
+   * @minItems 1
+   */
+  exercises: StrengthExerciseParam[];
+
+  /**
+   * Add a lap-button rest step after each set (default true)
+   * @default true
+   */
+  restAfterSet?: boolean;
+}
+
+/**
+ * Parameters for createStrengthWorkout tool
+ */
+export interface CreateStrengthWorkoutParams {
+  /**
+   * Workout name
+   * @minLength 1
+   */
+  name: string;
+
+  /**
+   * Optional description / notes written to the workout
+   */
+  description?: string;
+
+  /**
+   * Exercise blocks (each block = one exercise or superset, repeated N sets)
+   * @minItems 1
+   */
+  blocks: StrengthBlockParam[];
+
+  /**
+   * Include an initial lap-button warmup step (default true)
+   * @default true
+   */
+  includeWarmup?: boolean;
+}
+
 // ============================================================================
 // Type Guards & Utilities
 // ============================================================================
