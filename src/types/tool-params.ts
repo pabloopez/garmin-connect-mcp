@@ -140,6 +140,48 @@ export type GetWeightDataParams = DateParam;
 export type GetHydrationDataParams = DateParam;
 
 /**
+ * Parameters for getHrvHistory tool
+ */
+export interface GetHrvHistoryParams {
+  /** Start date in YYYY-MM-DD format (required) */
+  startDate: string;
+  /** End date in YYYY-MM-DD format (defaults to today, max 365 days from startDate) */
+  endDate?: string;
+  /** Include Garmin baseline bands in each record (default: true) */
+  includeBaseline?: boolean;
+}
+
+/**
+ * Parameters for getLocalHistory tool
+ */
+export interface GetLocalHistoryParams {
+  /**
+   * Which metric sections to return from data_historicos.json
+   * @default all sections
+   */
+  metrics?: Array<
+    | 'vo2max_mensual'
+    | 'peso_composicion'
+    | 'km_mensuales_running'
+    | 'ritmo_submaximo'
+    | 'calidad_sueno'
+    | 'eventos_clave'
+  >;
+  /** Filter data from this date (YYYY-MM-DD or YYYY-MM) */
+  startDate?: string;
+  /** Filter data to this date (YYYY-MM-DD or YYYY-MM) */
+  endDate?: string;
+}
+
+/**
+ * Parameters for appendTodaySleep tool
+ */
+export interface AppendTodaySleepParams {
+  /** Date to append in YYYY-MM-DD format (defaults to today) */
+  date?: string;
+}
+
+/**
  * Parameters for getActivities tool
  */
 export interface GetActivitiesParams extends PaginationParams, SummaryParam {

@@ -16,6 +16,8 @@ import { ActivityTools } from './tools/basic/activity-tools.js';
 import { ActivityVolumeTools } from './tools/aggregation/activity-volume-tools.js';
 import { TrainingStressTools } from './tools/tracking/training-stress-tools.js';
 import { WorkoutTools } from './tools/tracking/workout-tools.js';
+import { HrvTools } from './tools/basic/hrv-tools.js';
+import { LocalCacheTools } from './tools/basic/local-cache-tools.js';
 
 class GarminConnectMCPServer {
   private server: Server;
@@ -27,6 +29,8 @@ class GarminConnectMCPServer {
   private activityVolumeTools: ActivityVolumeTools;
   private trainingStressTools: TrainingStressTools;
   private workoutTools: WorkoutTools;
+  private hrvTools: HrvTools;
+  private localCacheTools: LocalCacheTools;
 
   constructor() {
     const version = getPackageVersion();
@@ -62,6 +66,8 @@ class GarminConnectMCPServer {
     this.activityVolumeTools = new ActivityVolumeTools(this.garminClient);
     this.trainingStressTools = new TrainingStressTools(this.garminClient);
     this.workoutTools = new WorkoutTools(this.garminClient);
+    this.hrvTools = new HrvTools(this.garminClient);
+    this.localCacheTools = new LocalCacheTools(this.garminClient);
 
     this.setupToolHandlers();
   }
@@ -487,6 +493,69 @@ class GarminConnectMCPServer {
               required: ["workoutId"],
             },
           },
+          {
+            name: "get_hrv_history",
+            description: "Get HRV (Heart Rate Variability) daily summaries for a date range. Returns nightly HRV averages, 5-min highs, weekly averages, Garmin baseline bands, and recovery status (BALANCED/UNBALANCED/LOW/NONE). Supports up to 365 days. Essential for longitudinal recovery analysis.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                startDate: {
+                  type: "string",
+                  description: "Start date in YYYY-MM-DD format (required)",
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                },
+                endDate: {
+                  type: "string",
+                  description: "End date in YYYY-MM-DD format (defaults to today, max 365 days from startDate)",
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                },
+                includeBaseline: {
+                  type: "boolean",
+                  description: "Include Garmin baseline bands in each record (default: true). Set false to reduce payload size.",
+                },
+              },
+              required: ["startDate"],
+            },
+          },
+          {
+            name: "get_local_history",
+            description: "Read multi-year historical metrics from the local data cache (data_historicos.json). Returns VO2max trend, weight/body composition history, monthly running km, submaximal pace, sleep quality, and key events. Requires GARMIN_DATA_DIR env var pointing to the directory containing data_historicos.json.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                metrics: {
+                  type: "array",
+                  items: {
+                    type: "string",
+                    enum: ["vo2max_mensual", "peso_composicion", "km_mensuales_running", "ritmo_submaximo", "calidad_sueno", "eventos_clave"],
+                  },
+                  description: "Which metric sections to return (defaults to all sections)",
+                },
+                startDate: {
+                  type: "string",
+                  description: "Filter data from this date — YYYY-MM-DD or YYYY-MM (optional)",
+                },
+                endDate: {
+                  type: "string",
+                  description: "Filter data to this date — YYYY-MM-DD or YYYY-MM (optional)",
+                },
+              },
+            },
+          },
+          {
+            name: "append_today_sleep",
+            description: "Fetch today's sleep data from Garmin API and append a new entry to the local cache (data_historicos.json → calidad_sueno.datos). Records deep sleep %, SpO2 min/avg, and sleep score. Skips if the date already exists. Requires GARMIN_DATA_DIR env var.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                date: {
+                  type: "string",
+                  description: "Date to append in YYYY-MM-DD format (defaults to today)",
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                },
+              },
+            },
+          },
         ],
       };
     });
@@ -548,6 +617,16 @@ class GarminConnectMCPServer {
           case "get_workout_details":
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             result = await this.workoutTools.getWorkoutDetails(request.params.arguments as any || {});
+            break;
+          case "get_hrv_history":
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            result = await this.hrvTools.getHrvHistory(request.params.arguments as any || {});
+            break;
+          case "get_local_history":
+            result = await this.localCacheTools.getLocalHistory(request.params.arguments || {});
+            break;
+          case "append_today_sleep":
+            result = await this.localCacheTools.appendTodaySleep(request.params.arguments || {});
             break;
           default:
             throw new Error(`Unknown tool: ${request.params.name}`);

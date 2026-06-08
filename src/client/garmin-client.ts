@@ -353,6 +353,64 @@ export class GarminClient {
     });
   }
 
+  /**
+   * Fetch HRV daily summaries for a date range from Garmin's hrv-service API.
+   * Automatically paginates in 90-day chunks to stay within API limits.
+   *
+   * @param startDate - First day of the range (inclusive)
+   * @param endDate   - Last day of the range (inclusive)
+   * @returns Array of HRV summary objects sorted by calendarDate
+   */
+  async getHrvHistory(startDate: Date, endDate: Date): Promise<unknown[]> {
+    return await this.retryWithReauth(async () => {
+      const client = await this.initialize();
+      const rawClient = (client as unknown as ExtendedGarminClient).client;
+
+      const CHUNK_DAYS = 90;
+      const msPerDay = 86400000;
+      const all: unknown[] = [];
+      let current = new Date(startDate);
+
+      while (current <= endDate) {
+        const chunkEnd = new Date(Math.min(
+          current.getTime() + (CHUNK_DAYS - 1) * msPerDay,
+          endDate.getTime(),
+        ));
+        const start = current.toISOString().split('T')[0];
+        const end = chunkEnd.toISOString().split('T')[0];
+        const url = `https://connect.garmin.com/gc-api/hrv-service/hrv/daily/${start}/${end}`;
+
+        try {
+          const response = await rawClient.get(url);
+          const summaries = (response as Record<string, unknown>)?.hrvSummaries;
+          if (Array.isArray(summaries)) {
+            all.push(...summaries);
+          }
+        } catch {
+          // Chunk may have no data — continue to next
+        }
+
+        current = new Date(chunkEnd.getTime() + msPerDay);
+      }
+
+      // Deduplicate and sort by date
+      const seen = new Set<string>();
+      const unique = all.filter((s) => {
+        const d = (s as Record<string, unknown>)?.calendarDate as string;
+        if (!d || seen.has(d)) return false;
+        seen.add(d);
+        return true;
+      });
+      unique.sort((a, b) => {
+        const da = (a as Record<string, unknown>)?.calendarDate as string ?? '';
+        const db = (b as Record<string, unknown>)?.calendarDate as string ?? '';
+        return da.localeCompare(db);
+      });
+
+      return unique;
+    });
+  }
+
   async getUserProfile() {
     return await this.retryWithReauth(async () => {
       const client = await this.initialize();
